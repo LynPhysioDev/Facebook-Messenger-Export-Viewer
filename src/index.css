@@ -1,0 +1,127 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+body[data-theme="dark"] {
+  --bg-primary: #18191a;
+  --bg-secondary: #242526;
+  --bg-hover: #3a3b3c;
+  --border-color: #3e4042;
+  --text-main: #e4e6eb;
+  --text-sub: #b0b3b8;
+  --accent: #0084ff;
+  --accent-hover: #0073e6;
+  --danger: #e53935;
+  --danger-bg: rgba(229, 57, 53, 0.14);
+  --bubble-in: #303234;
+  --bubble-out: #0084ff;
+  --surface-card: #2c2d2f;
+  --msg-font-size: 14px;
+}
+
+body[data-theme="light"] {
+  --bg-primary: #f0f2f5;
+  --bg-secondary: #ffffff;
+  --bg-hover: #e4e6eb;
+  --border-color: #ced0d4;
+  --text-main: #050505;
+  --text-sub: #65676b;
+  --accent: #0084ff;
+  --accent-hover: #0073e6;
+  --danger: #d32f2f;
+  --danger-bg: rgba(211, 47, 47, 0.1);
+  --bubble-in: #e4e6eb;
+  --bubble-out: #0084ff;
+  --surface-card: #f7f8fa;
+}
+
+body[data-font="small"] {
+  --msg-font-size: 12.5px;
+}
+body[data-font="medium"] {
+  --msg-font-size: 14px;
+}
+body[data-font="large"] {
+  --msg-font-size: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp 150ms ease-out surface transitions */
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-surface-enter {
+  animation: surfaceEnter 150ms ease-out both;
+}
+
+.animate-drawer-enter {
+  animation: drawerSlideIn 150ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-surface-enter,
+  .animate-drawer-enter {
+    animation: none;
+  }
+}
+
+/* Clean custom scrollbars inside virtualized containers */
+.scroll-clean::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.scroll-clean::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-clean::-webkit-scrollbar-thumb {
+  background-color: rgba(130, 136, 145, 0.35);
+  border-radius: 9999px;
+}
+.scroll-clean::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(130, 136, 145, 0.55);
+}
+
+/* Dark calendar picker contrast fix */
+body[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+body[data-theme="dark"] input[type="month"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
