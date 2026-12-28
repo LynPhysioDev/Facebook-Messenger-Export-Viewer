@@ -1,12 +1,14 @@
 # 💬 Facebook-Messenger-Export-Viewer
 
-A fast, lightweight, and 100% offline Windows desktop application built with **Tauri**, **React**, **TypeScript**, and **Tailwind CSS** for parsing, searching, and viewing **Facebook Account** and **Messenger End-to-End Encrypted (E2EE)** data exports locally.
+A fast, lightweight, and 100% offline Windows and macOS desktop application built with **Tauri**, **React**, **TypeScript**, and **Tailwind CSS** for parsing, searching, and viewing **Facebook Account** and **Messenger End-to-End Encrypted (E2EE)** data exports locally.
 
-![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078D6)
 ![Framework](https://img.shields.io/badge/Built%20With-Tauri%20%2B%20React-24C8DB?logo=tauri&logoColor=white)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local%20%26%20Offline-2EA44F)
 
 👉 **[Download Latest Windows Installer (.exe)](../../releases/latest)**
+
+👉 **[Download Latest Mac Installer (.dmg)](../../releases/latest)**
 
 ---
 
@@ -30,7 +32,7 @@ A fast, lightweight, and 100% offline Windows desktop application built with **T
 
 ## ✨ Features
 
-- **🔒 100% Private & Offline:** All `.zip` extraction, JSON parsing, UTF-8 decoding, and media rendering happen strictly on your Windows PC. Zero telemetry or external network requests.
+- **🔒 100% Private & Offline:** All `.zip` extraction, JSON parsing, UTF-8 decoding, and media rendering happen strictly on your computer. Zero telemetry or external network requests.
 - **🤖 Smart Auto-Detection & Dual-Tab Support:** Automatically distinguishes between **Facebook Account Exports** (`your_facebook_activity/messages`) and **Messenger Secure Storage (E2EE) Exports**, routing each to its dedicated tab without overwriting data.
 - **📁 Direct `.zip` & Folder Drag-and-Drop:** Drop raw `.zip` archives or extracted folders directly onto the window without manual pre-extraction.
 - **⚡ 60 FPS Virtualized Scrolling:** Powered by windowed list virtualization (`@tanstack/react-virtual`) to open and scroll smoothly through multi-year threads with 50,000+ messages.
@@ -42,7 +44,7 @@ A fast, lightweight, and 100% offline Windows desktop application built with **T
 
 ## 🛠️ Built With
 
-- **Desktop Runtime:** Tauri (Rust-backed native Windows WebView2 runtime)
+- **Desktop Runtime:** Tauri (Rust-backed, using WebView2 on Windows and WKWebView on macOS)
 - **Frontend:** React 19, TypeScript, Tailwind CSS, Lucide Icons
 - **Performance & Parsing:** `@tanstack/react-virtual`, JSZip, native Latin-1 → UTF-8 mojibake decoder
 
@@ -54,11 +56,17 @@ A fast, lightweight, and 100% offline Windows desktop application built with **T
 2. Download the latest Windows installer (`Facebook-Messenger-Export-Viewer_x.x.x_x64-setup.exe`).
 3. Run the installer to launch **Facebook-Messenger-Export-Viewer** on Windows.
 
+### macOS (13.3 or later, Apple Silicon and Intel)
+
+1. Download `Facebook-Messenger-Export-Viewer_x.x.x_universal.dmg` from the same page.
+2. Open it and drag the app onto **Applications**.
+3. Open the app. macOS will block it the first time because it is not notarized by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only need to do this once per version.
+
 ---
 
 ## 💻 Local Development Setup
 
-To run or build the application from source on Windows:
+To run or build the application from source:
 
 ```bash
 # Clone the repository
@@ -73,5 +81,5 @@ npm install
 # Run in development mode
 npm run tauri dev
 
-# Build production Windows installer (.exe / .msi)
+# Build a production installer (.exe / .msi on Windows, .dmg on macOS)
 npm run tauri build

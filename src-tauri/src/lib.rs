@@ -2,7 +2,9 @@ use serde::Serialize;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use tauri::{Emitter, Manager};
+#[cfg(target_os = "macos")]
+use tauri::webview::DownloadEvent;
+use tauri::{Emitter, Manager, WebviewWindowBuilder};
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
@@ -259,6 +261,21 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
+            // WKWebView cancels every download unless a handler accepts it.
+            #[cfg(target_os = "macos")]
+            let window = window.on_download(|webview, event| {
+                if let DownloadEvent::Finished { success: true, .. } = event {
+                    if let Ok(dir) = webview.path().download_dir() {
+                        let _ = tauri_plugin_opener::open_path(dir, None::<&str>);
+                    }
+                }
+                true
+            });
+            window.build()?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![scan_export_source, read_binary_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
