@@ -1,20 +1,21 @@
-name: tmp-uitest
+name: tmp-publish
 on:
   push:
     branches: [claude/project-thread-5b6nbj]
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
-  uitest:
-    runs-on: macos-15-intel
+  publish:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: macos-installer-macos-15-intel
-          path: dl
           run-id: 52328169181
           github-token: ${{ github.token }}
-      - run: find dl -name '*.dmg' -exec cp {} . \; && bash .github/uitest.sh
-        timeout-minutes: 8
+      - run: |
+          f=$(find . -name '*.dmg'); sha256sum "$f"
+          gh release upload v2.0.0 "$f" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
