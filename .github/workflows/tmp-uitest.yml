@@ -7,14 +7,18 @@ permissions:
   actions: read
 jobs:
   uitest:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: macos-installer
           path: dl
-          run-id: 52314340299
+          run-id: 52315324190
           github-token: ${{ github.token }}
       - run: find dl -name '*.dmg' -exec cp {} . \; && bash .github/uitest.sh
         timeout-minutes: 10
