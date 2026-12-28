@@ -16,7 +16,9 @@
         "title": "Facebook-Messenger-Export-Viewer",
         "width": 1280,
         "height": 840,
-        "resizable": true
+        "resizable": true,
+        "dragDropEnabled": false,
+        "create": false
       }
     ],
     "security": {
@@ -38,6 +40,10 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
+    }
   }
 }

@@ -55,7 +55,7 @@ export function WelcomeModal({ open, onClose, onRequestLoad }: WelcomeModalProps
                 <span>100% Local &amp; Private</span>
               </div>
               <p className="text-[12.5px] text-[var(--text-sub)] leading-relaxed">
-                Your chat logs, photos, and JSON files are processed 100% locally on your Windows PC. No personal messages or data are ever uploaded, stored, or sent to external servers.
+                Your chat logs, photos, and JSON files are processed 100% locally on your computer. No personal messages or data are ever uploaded, stored, or sent to external servers.
               </p>
             </div>
 

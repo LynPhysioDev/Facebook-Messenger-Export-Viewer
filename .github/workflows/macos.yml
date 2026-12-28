@@ -1,0 +1,60 @@
+name: macOS installer
+
+on:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+      - name: Check that the installed app is universal, signed and starts
+        run: |
+          hdiutil attach src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg -mountpoint /tmp/dmg -nobrowse
+          cp -R /tmp/dmg/*.app /Applications/
+          app=/Applications/Facebook-Messenger-Export-Viewer.app
+          bin="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"
+          lipo "$bin" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict --verbose=2 "$app"
+          open "$app"
+          sleep 15
+          pgrep -f "$bin"
+          screencapture -x "$RUNNER_TEMP/screenshot.png"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-installer
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            ${{ runner.temp }}/screenshot.png
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-installer
+      - run: gh release upload "$TAG" $(find . -name '*.dmg') --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
