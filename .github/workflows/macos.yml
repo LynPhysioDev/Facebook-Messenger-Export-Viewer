@@ -39,6 +39,8 @@ jobs:
           sleep 15
           pgrep -f "$bin"
           screencapture -x "$RUNNER_TEMP/screenshot.png"
+      - run: bash .github/uitest.sh
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v7
         with:
           name: macos-installer

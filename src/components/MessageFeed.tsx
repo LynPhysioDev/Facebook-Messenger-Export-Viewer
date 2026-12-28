@@ -27,6 +27,17 @@ import { isVideoUri } from '../utils/parsers';
 import { Avatar } from './Avatar';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 
+// The web view ignores `download` on asset URLs and would replace the app with the file.
+function revealOnDisk(e: React.MouseEvent, diskPath: string) {
+  const { opener } =
+    (window as unknown as {
+      __TAURI__?: { opener?: { revealItemInDir: (path: string) => Promise<void> } };
+    }).__TAURI__ ?? {};
+  if (!opener) return;
+  e.preventDefault();
+  opener.revealItemInDir(diskPath).catch(console.error);
+}
+
 const GROUP_WINDOW_MS = 3 * 60 * 1000; // 3-minute consecutive sender stack window
 const PILL_GAP_MS = 30 * 60 * 1000; // 30-minute gap triggers centered date/time pill
 
@@ -290,7 +301,7 @@ const MessageRowCard = React.memo(function MessageRowCard({
 
           {/* File Attachments */}
           {msg.files?.map((f, idx) => {
-            const { url } = resolveUrl(f.uri, source);
+            const { url, file } = resolveUrl(f.uri, source);
             const fileName = f.uri ? f.uri.split('/').pop() || 'Attached File' : 'Attached File';
             return (
               <div
@@ -306,6 +317,7 @@ const MessageRowCard = React.memo(function MessageRowCard({
                   <a
                     href={url}
                     download={fileName}
+                    onClick={(e) => file?.diskPath && revealOnDisk(e, file.diskPath)}
                     className="underline truncate max-w-[220px] text-inherit"
                   >
                     {fileName}

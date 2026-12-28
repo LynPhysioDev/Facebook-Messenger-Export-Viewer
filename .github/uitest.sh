@@ -21,7 +21,7 @@ cat > "$I/message_1.json" <<'J'
 J
 mkdir -p "$HOME/dropme"; (cd "$F" && zip -qr "$HOME/dropme/export.zip" .)
 
-hdiutil attach *.dmg -mountpoint /tmp/dmg -nobrowse; cp -R /tmp/dmg/*.app /Applications/
+osascript -e 'quit app id "com.fbmessenger.exportviewer"'; sleep 2
 open /Applications/$P.app; sleep 10; shot start
 
 # 1. drag a zip from Finder
@@ -50,8 +50,8 @@ delay 2
 key code 36
 end tell'; sleep 6; shot imported
 click "Jane Doe"; shot chat
-click "Export Chat Log"; sleep 4; shot exported
-click "note.txt"; sleep 4; shot attachment
+cliclick c:952,92; sleep 5; shot exported
+open /Applications/$P.app; sleep 2; click "note.txt"; sleep 4; shot attachment
 ls -la ~/Downloads; cat ~/Downloads/*chat_log.txt
 set +x
 for f in "$S"/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/o.jpg >/dev/null; echo "IMG $(basename "$f" .png) $(base64 -i /tmp/o.jpg | tr -d '\n')"; done
