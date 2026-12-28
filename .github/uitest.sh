@@ -4,36 +4,8 @@ set -x
 S=$RUNNER_TEMP/shots; mkdir -p "$S"; n=0
 shot(){ n=$((n+1)); screencapture -x "$S/$(printf %02d $n)-$1.png"; }
 P=Facebook-Messenger-Export-Viewer
-ax(){ osascript - "$1" <<'A'
-on run argv
-  set want to item 1 of argv
-  tell application "System Events"
-    set p to first process whose bundle identifier is "com.fbmessenger.exportviewer"
-    set frontmost of p to true
-    repeat with e in (entire contents of window 1 of p)
-      try
-        set t to ""
-        try
-          set t to t & (name of e as text)
-        end try
-        try
-          set t to t & "|" & (description of e as text)
-        end try
-        try
-          set t to t & "|" & (value of e as text)
-        end try
-        if t contains want then
-          set {x, y} to position of e
-          set {w, h} to size of e
-          return ((x + w div 2) as text) & "," & ((y + h div 2) as text)
-        end if
-      end try
-    end repeat
-  end tell
-  return "NOTFOUND"
-end run
-A
-}
+swiftc -O .github/find.swift -o /tmp/find
+ax(){ screencapture -x /tmp/f.png; /tmp/find /tmp/f.png "$1"; }
 click(){ c=$(ax "$1"); echo "AX $1 => $c"; [ "$c" = NOTFOUND ] || cliclick "c:$c"; sleep 2; }
 
 brew install cliclick >/dev/null
@@ -59,18 +31,9 @@ osascript -e "tell application \"System Events\" to tell process \"$P\"
 set position of window 1 to {430, 40}
 end tell"
 osascript -e 'tell application "Finder" to activate'; sleep 2; shot finder
-D=$(osascript -e 'tell application "System Events" to tell process "Finder"
-repeat with e in (entire contents of window 1)
-try
-if (name of e as text) contains "export" or (value of e as text) contains "export.zip" then
-set {x,y} to position of e
-set {w,h} to size of e
-return ((x + w div 2) as text) & "," & ((y + h div 2) as text)
-end if
-end try
-end repeat
-end tell'); echo "zip icon at $D"
+D=$(ax export.zip); D="${D%,*},$((${D#*,}-45))"; echo "zip icon at $D"
 cliclick -e 200 -w 150 "dd:$D" "dm:300,300" "dm:500,400" "dm:700,450" "dm:720,460"; shot dragging; cliclick "du:720,460"; sleep 6; shot dropped
+click "Jane Doe"; shot dropchat
 
 # 2. folder picker
 osascript -e 'quit app id "com.fbmessenger.exportviewer"'; sleep 2
