@@ -14,7 +14,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,7 +47,7 @@ jobs:
         timeout-minutes: 8
       - uses: actions/upload-artifact@v7
         with:
-          name: macos-installer
+          name: macos-installer-${{ matrix.os }}
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             ${{ runner.temp }}/screenshot.png
