@@ -58,3 +58,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
+
+  uitest:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-installer
+          path: dl
+      - run: find dl -name '*.dmg' -exec cp {} . \; && bash .github/uitest.sh
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots
