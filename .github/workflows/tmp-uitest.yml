@@ -1,0 +1,20 @@
+name: tmp-uitest
+on:
+  push:
+    branches: [claude/project-thread-5b6nbj]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  uitest:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-installer-macos-15-intel
+          path: dl
+          run-id: 52328169181
+          github-token: ${{ github.token }}
+      - run: find dl -name '*.dmg' -exec cp {} . \; && bash .github/uitest.sh
+        timeout-minutes: 8

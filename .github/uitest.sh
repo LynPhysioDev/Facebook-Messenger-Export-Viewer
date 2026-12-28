@@ -21,25 +21,12 @@ cat > "$I/message_1.json" <<'J'
 J
 mkdir -p "$HOME/dropme"; (cd "$F" && zip -qr "$HOME/dropme/export.zip" .)
 
-osascript -e 'quit app id "com.fbmessenger.exportviewer"'; sleep 2
-open /Applications/$P.app; sleep 10; shot start
-
-# 1. drag a zip from Finder
-open "$HOME/dropme"; sleep 3
-osascript -e 'tell application "Finder" to set bounds of front window to {0, 40, 420, 400}' -e 'tell application "Finder" to set current view of front window to icon view'
-osascript -e "tell application \"System Events\" to tell process \"$P\"
-set position of window 1 to {430, 40}
-end tell"
-osascript -e 'tell application "Finder" to activate'; sleep 2; shot finder
-D=$(ax export.zip); D="${D%,*},$((${D#*,}-45))"; echo "zip icon at $D"
-cliclick -e 200 -w 150 "dd:$D" "dm:300,300" "dm:500,400" "dm:700,450" "dm:720,460"; shot dragging; cliclick "du:720,460"; sleep 6; shot dropped
-click "Jane Doe"; shot dropchat
+hdiutil attach *.dmg -mountpoint /tmp/dmg -nobrowse; cp -R /tmp/dmg/*.app /Applications/
 
 # 2. folder picker
-osascript -e 'quit app id "com.fbmessenger.exportviewer"'; sleep 2
 open /Applications/$P.app; sleep 8; shot relaunched
-click "Load Facebook Export"; shot chooser
-click "Select Extracted Folder"; sleep 2; shot picker
+cliclick c:840,591; sleep 2; shot chooser
+cliclick c:960,573; sleep 2; sleep 2; shot picker
 osascript -e 'tell application "System Events"
 keystroke "g" using {command down, shift down}
 delay 2
@@ -49,9 +36,9 @@ key code 36
 delay 2
 key code 36
 end tell'; sleep 6; shot imported
-click "Jane Doe"; shot chat
-cliclick c:952,92; sleep 5; shot exported
-open /Applications/$P.app; sleep 2; click "note.txt"; sleep 4; shot attachment
+cliclick c:421,339; sleep 2; shot chat
+cliclick c:1528,115; sleep 5; shot exported
+open /Applications/$P.app; sleep 2; cliclick c:1545,521; sleep 4; shot attachment
 ls -la ~/Downloads; cat ~/Downloads/*chat_log.txt
 set +x
 for f in "$S"/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/o.jpg >/dev/null; echo "IMG $(basename "$f" .png) $(base64 -i /tmp/o.jpg | tr -d '\n')"; done
