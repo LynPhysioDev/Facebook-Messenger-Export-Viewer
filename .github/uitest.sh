@@ -90,4 +90,6 @@ click "Jane Doe"; shot chat
 click "Export Chat Log"; sleep 4; shot exported
 click "note.txt"; sleep 4; shot attachment
 ls -la ~/Downloads; cat ~/Downloads/*chat_log.txt
+set +x
+for f in "$S"/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/o.jpg >/dev/null; echo "IMG $(basename "$f" .png) $(base64 -i /tmp/o.jpg | tr -d '\n')"; done
 exit 0

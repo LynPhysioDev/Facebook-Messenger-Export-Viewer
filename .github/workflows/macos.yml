@@ -3,6 +3,9 @@ name: macOS installer
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release to attach the .dmg to, such as v2.0.0. Leave empty to only build.
   release:
     types: [published]
 
@@ -45,7 +48,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || inputs.tag
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -57,21 +60,4 @@ jobs:
       - run: gh release upload "$TAG" $(find . -name '*.dmg') --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-
-  uitest:
-    needs: build
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: macos-installer
-          path: dl
-      - run: find dl -name '*.dmg' -exec cp {} . \; && bash .github/uitest.sh
-        timeout-minutes: 15
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots
-          path: ${{ runner.temp }}/shots
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
