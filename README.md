@@ -6,7 +6,9 @@ A fast, lightweight, and 100% offline Windows and macOS desktop application buil
 ![Framework](https://img.shields.io/badge/Built%20With-Tauri%20%2B%20React-24C8DB?logo=tauri&logoColor=white)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local%20%26%20Offline-2EA44F)
 
-👉 **[Download the Latest Installer: Windows (.exe) or macOS (.dmg)](../../releases/latest)**
+👉 **[Download Latest Windows Installer (.exe)](../../releases/latest)**
+
+👉 **[Download Latest Mac Installer (.dmg)](../../releases/latest)**
 
 ---
 
