@@ -76,7 +76,7 @@ cliclick -e 200 -w 150 "dd:$D" "dm:300,300" "dm:500,400" "dm:700,450" "dm:720,46
 osascript -e 'quit app id "com.fbmessenger.exportviewer"'; sleep 2
 open /Applications/$P.app; sleep 8; shot relaunched
 click "Load Facebook Export"; shot chooser
-click "older"; sleep 2; shot picker
+click "Select Extracted Folder"; sleep 2; shot picker
 osascript -e 'tell application "System Events"
 keystroke "g" using {command down, shift down}
 delay 2
