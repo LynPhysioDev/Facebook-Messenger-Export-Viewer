@@ -23,7 +23,7 @@ import {
   isSameDay,
   tokenizeMessageLinks
 } from '../utils/encoding';
-import { isVideoUri } from '../utils/parsers';
+import { extractDroppedFiles, isVideoUri } from '../utils/parsers';
 import { Avatar } from './Avatar';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 
@@ -271,10 +271,7 @@ const MessageRowCard = React.memo(function MessageRowCard({
                     src={url}
                     controls
                     preload="metadata"
-                    onClick={() =>
-                      onOpenLightbox({ url, isVideo: true, msgIndex, file })
-                    }
-                    className="max-w-[280px] max-h-[260px] rounded-xl cursor-pointer bg-black"
+                    className="max-w-[280px] max-h-[260px] rounded-xl bg-black"
                   />
                 ) : (
                   <img
@@ -458,14 +455,6 @@ export const MessageFeed = React.forwardRef<MessageFeedHandle, MessageFeedProps>
       return rows;
     }, [conversation, myName, dateFilterStart, dateFilterEnd]);
 
-    const msgIndexToRowIndex = useMemo(() => {
-      const map = new Map<number, number>();
-      feedRows.forEach((r, idx) => {
-        if (r.kind === 'message') map.set(r.msgIndex, idx);
-      });
-      return map;
-    }, [feedRows]);
-
     const virtualizer = useVirtualizer({
       count: feedRows.length,
       getScrollElement: () => scrollContainerRef.current,
@@ -491,9 +480,10 @@ export const MessageFeed = React.forwardRef<MessageFeedHandle, MessageFeedProps>
       ref,
       () => ({
         scrollToMessageIndex(targetMsgIdx: number) {
-          const rowIdx = msgIndexToRowIndex.get(targetMsgIdx);
-          if (rowIdx !== undefined) {
-            virtualizer.scrollToIndex(rowIdx, { align: 'center' });
+          // Unsent and filtered-out messages have no row, so land on the next one that does
+          const rowIdx = feedRows.findIndex((r) => r.kind === 'message' && r.msgIndex >= targetMsgIdx);
+          if (feedRows.length > 0) {
+            virtualizer.scrollToIndex(rowIdx === -1 ? feedRows.length - 1 : rowIdx, { align: 'center' });
           }
         },
         scrollToBottom() {
@@ -507,7 +497,7 @@ export const MessageFeed = React.forwardRef<MessageFeedHandle, MessageFeedProps>
           }
         }
       }),
-      [msgIndexToRowIndex, virtualizer, feedRows.length]
+      [feedRows, virtualizer]
     );
 
     const handleScroll = () => {
@@ -546,9 +536,8 @@ export const MessageFeed = React.forwardRef<MessageFeedHandle, MessageFeedProps>
                   e.preventDefault();
                   e.stopPropagation();
                   setHoverBtn(null);
-                  const { extractDroppedFiles } = await import('../utils/parsers');
                   const files = await extractDroppedFiles(e.dataTransfer);
-                  if (files.length) onDropOnButton('facebook', files);
+                  onDropOnButton('facebook', files);
                 }}
                 className={`px-4 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   hoverBtn === 'facebook' ? 'ring-2 ring-offset-2 ring-[var(--accent)]' : ''
@@ -571,9 +560,8 @@ export const MessageFeed = React.forwardRef<MessageFeedHandle, MessageFeedProps>
                   e.preventDefault();
                   e.stopPropagation();
                   setHoverBtn(null);
-                  const { extractDroppedFiles } = await import('../utils/parsers');
                   const files = await extractDroppedFiles(e.dataTransfer);
-                  if (files.length) onDropOnButton('messenger', files);
+                  onDropOnButton('messenger', files);
                 }}
                 className={`px-4 py-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-color)] text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   hoverBtn === 'messenger' ? 'ring-2 ring-offset-2 ring-[var(--accent)]' : ''

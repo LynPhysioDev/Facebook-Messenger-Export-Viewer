@@ -142,6 +142,7 @@ export function stringToAvatarColor(str: string): string {
 export function getInitials(name: string): string {
   const clean = (name || '').trim();
   if (!clean || clean === '?') return '?';
-  const parts = clean.split(/\s+/);
-  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+  // Spread by code point so an emoji is not cut in half
+  const parts = clean.split(/\s+/).map((word) => [...word][0]);
+  return ((parts[0] || '') + (parts[1] || '')).toUpperCase() || '?';
 }

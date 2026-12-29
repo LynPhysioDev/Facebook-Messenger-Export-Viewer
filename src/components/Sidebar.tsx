@@ -206,8 +206,8 @@ export function Sidebar({
       }
 
       const matchesPerson = conv.participants.some((p) => p.toLowerCase().includes(term));
-      const matchesGroup =
-        conv.participants.length > 2 && displayName.toLowerCase().includes(term);
+      const matchesName = displayName.toLowerCase().includes(term);
+      const matchesGroup = conv.participants.length > 2 && matchesName;
 
       let matchedMsgsCount = 0;
       let lastSnippet: string | null = null;
@@ -250,7 +250,7 @@ export function Sidebar({
         });
       } else if (
         activePill === 'all' &&
-        (matchesPerson || matchesGroup || matchedMsgsCount > 0)
+        (matchesPerson || matchesName || matchedMsgsCount > 0)
       ) {
         list.push({
           conv,

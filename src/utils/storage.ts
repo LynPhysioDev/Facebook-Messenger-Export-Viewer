@@ -9,6 +9,16 @@ export const TAURI_PATH_KEYS: Record<ExportSource, string> = {
   messenger: 'fb-viewer-tauri-path-messenger'
 };
 
+// Deletes media unpacked from .zip files that are no longer loaded
+function pruneExtractedMedia(): void {
+  const { core } =
+    (window as unknown as {
+      __TAURI__?: { core?: { invoke: (cmd: string, args: object) => Promise<void> } };
+    }).__TAURI__ ?? {};
+  const keep = Object.values(TAURI_PATH_KEYS).map((k) => localStorage.getItem(k)).filter(Boolean);
+  core?.invoke('prune_extracted_media', { keep }).catch(console.warn);
+}
+
 interface PersistedMediaEntry {
   path: string;
   name: string;
@@ -67,7 +77,7 @@ function collectMediaBlobs(mediaIndex: MediaIndexMap): PersistedMediaEntry[] {
 export function hydrateMediaIndex(entries: PersistedMediaEntry[]): MediaIndexMap {
   const map: MediaIndexMap = new Map();
   for (const entry of entries || []) {
-    const basename = (entry.name || entry.path.split('/').pop() || '').toLowerCase();
+    const basename = entry.path.split('/').pop();
     if (!basename) continue;
     let list = map.get(basename);
     if (!list) {
@@ -90,8 +100,12 @@ export async function saveArchiveSource(
   source: ExportSource,
   conversations: Conversation[],
   mediaIndex: MediaIndexMap,
-  activeTab: SidebarTab
+  activeTab: SidebarTab,
+  tauriPath?: string
 ): Promise<void> {
+  if (tauriPath) localStorage.setItem(TAURI_PATH_KEYS[source], tauriPath);
+  else localStorage.removeItem(TAURI_PATH_KEYS[source]);
+  pruneExtractedMedia();
   try {
     const db = await openDB();
     const key = source === 'facebook' ? 'facebookArchive' : 'messengerArchive';
@@ -140,6 +154,7 @@ export async function loadArchiveState(): Promise<LoadedArchiveState | null> {
 
 export async function clearPersistedSource(source: ExportSource): Promise<void> {
   localStorage.removeItem(TAURI_PATH_KEYS[source]);
+  pruneExtractedMedia();
   try {
     const db = await openDB();
     const key = source === 'facebook' ? 'facebookArchive' : 'messengerArchive';
@@ -157,6 +172,7 @@ export async function clearPersistedSource(source: ExportSource): Promise<void> 
 export async function clearAllPersistedArchives(): Promise<void> {
   localStorage.removeItem(TAURI_PATH_KEYS.facebook);
   localStorage.removeItem(TAURI_PATH_KEYS.messenger);
+  pruneExtractedMedia();
   try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {

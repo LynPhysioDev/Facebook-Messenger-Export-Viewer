@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   ChevronDown,
@@ -69,6 +69,12 @@ export function ChatHeader({
     conversation && conversation.messages.length > 0
       ? toInputDateValue(conversation.messages[conversation.messages.length - 1].timestamp_ms)
       : '';
+
+  // A list, because the Mac web view has no picker for <input type="month">
+  const months = useMemo(() => {
+    if (!datePopoverOpen || !conversation) return [];
+    return [...new Set(conversation.messages.map((m) => toInputDateValue(m.timestamp_ms).slice(0, 7)))];
+  }, [datePopoverOpen, conversation]);
 
   useEffect(() => {
     setDatePopoverOpen(false);
@@ -196,11 +202,8 @@ export function ChatHeader({
                     >
                       Jump by Month
                     </label>
-                    <input
+                    <select
                       id="header-month-jumper"
-                      type="month"
-                      min={minDate ? minDate.slice(0, 7) : undefined}
-                      max={maxDate ? maxDate.slice(0, 7) : undefined}
                       value={monthVal}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -208,7 +211,17 @@ export function ChatHeader({
                         if (val) setDateVal(`${val}-01`);
                       }}
                       className="w-full px-2.5 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-hover)] text-[var(--text-main)] text-[13px] outline-none"
-                    />
+                    >
+                      <option value="">Choose a month</option>
+                      {months.map((m) => (
+                        <option key={m} value={m}>
+                          {new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, {
+                            month: 'long',
+                            year: 'numeric'
+                          })}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="flex flex-col gap-1">
                     <label
@@ -225,7 +238,8 @@ export function ChatHeader({
                       value={dateVal}
                       onChange={(e) => {
                         setDateVal(e.target.value);
-                        if (e.target.value) executeDateJump(e.target.value);
+                        // Typing a year passes through dates like 0002-03-01, which are out of range
+                        if (e.target.value && e.target.validity.valid) executeDateJump(e.target.value);
                       }}
                       className="w-full px-2.5 py-1.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-hover)] text-[var(--text-main)] text-[13px] outline-none"
                     />

@@ -6,9 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 3000 --host 0.0.0.0",
-    "start": "node server.js",
     "build": "tsc --noEmit && vite build",
-    "lint": "tsc --noEmit && node --check server.js",
+    "lint": "tsc --noEmit",
+    "test": "vite build --logLevel error --ssr src/utils/parsers.test.ts --outDir node_modules/.test && node node_modules/.test/parsers.test.js",
     "tauri": "tauri"
   },
   "dependencies": {
