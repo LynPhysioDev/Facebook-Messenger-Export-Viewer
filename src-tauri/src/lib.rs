@@ -1,5 +1,7 @@
 use serde::Serialize;
+use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, File};
+use std::hash::{Hash, Hasher};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
@@ -46,7 +48,7 @@ fn is_media_filename(name: &str) -> bool {
     let lower = name.to_lowercase();
     [
         ".jpeg", ".jpg", ".png", ".webp", ".gif", ".mp4", ".mov", ".webm", ".mp3", ".wav", ".ogg",
-        ".m4a", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt",
+        ".m4a", ".aac", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv", ".txt",
     ]
     .iter()
     .any(|ext| lower.ends_with(ext))
@@ -54,6 +56,20 @@ fn is_media_filename(name: &str) -> bool {
 
 fn normalize_rel(path: &str) -> String {
     path.replace('\\', "/")
+}
+
+fn extracted_media_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_cache_dir()
+        .map(|dir| dir.join("extracted_media"))
+        .map_err(|e| format!("Failed to resolve app cache dir: {}", e))
+}
+
+// Hashes the full path, so two archives that share a file name keep separate media.
+fn extract_dir_name(path: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    path.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 fn scan_export_source_sync(app: &tauri::AppHandle, path: String) -> Result<ExportScanResult, String> {
@@ -76,20 +92,7 @@ fn scan_export_source_sync(app: &tauri::AppHandle, path: String) -> Result<Expor
         let mut archive =
             ZipArchive::new(file).map_err(|e| format!("Invalid zip archive: {}", e))?;
 
-        let cache_base = app
-            .path()
-            .app_cache_dir()
-            .map_err(|e| format!("Failed to resolve app cache dir: {}", e))?
-            .join("extracted_media");
-
-        let stem = target
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("archive")
-            .chars()
-            .map(|c| if c.is_alphanumeric() { c } else { '_' })
-            .collect::<String>();
-        let extract_root = cache_base.join(stem);
+        let extract_root = extracted_media_dir(app)?.join(extract_dir_name(&path));
         if extract_root.exists() {
             let _ = fs::remove_dir_all(&extract_root);
         }
@@ -248,6 +251,20 @@ async fn scan_export_source(app: tauri::AppHandle, path: String) -> Result<Expor
 }
 
 #[tauri::command]
+async fn prune_extracted_media(app: tauri::AppHandle, keep: Vec<String>) -> Result<(), String> {
+    let keep: Vec<String> = keep.iter().map(|path| extract_dir_name(path)).collect();
+    let Ok(entries) = fs::read_dir(extracted_media_dir(&app)?) else {
+        return Ok(()); // Nothing has been extracted yet
+    };
+    for entry in entries.flatten() {
+        if !keep.iter().any(|name| entry.file_name() == name.as_str()) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         fs::read(Path::new(&path)).map_err(|e| format!("Failed to read file {}: {}", path, e))
@@ -276,7 +293,11 @@ pub fn run() {
             window.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![scan_export_source, read_binary_file])
+        .invoke_handler(tauri::generate_handler![
+            scan_export_source,
+            prune_extracted_media,
+            read_binary_file
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

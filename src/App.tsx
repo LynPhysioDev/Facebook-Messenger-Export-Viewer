@@ -108,7 +108,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chooserSource, setChooserSource] = useState<ExportSource | null>(null);
   const [pendingAmbiguousFiles, setPendingAmbiguousFiles] = useState<
-    ArchiveFileEntry[] | null
+    { entries: ArchiveFileEntry[]; tauriPath?: string } | null
   >(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
@@ -209,7 +209,8 @@ export function App() {
   const importNormalizedEntries = useCallback(
     async (
       entries: ArchiveFileEntry[],
-      explicitSource?: ExportSource
+      explicitSource?: ExportSource,
+      tauriPath?: string
     ): Promise<void> => {
       try {
         let targetSource: ExportSource | undefined = explicitSource;
@@ -222,7 +223,7 @@ export function App() {
           const report = await detectExportFormat(entries);
           if (report.format === 'ambiguous') {
             setProgress({ active: false, label: '', percent: null });
-            setPendingAmbiguousFiles(entries);
+            setPendingAmbiguousFiles({ entries, tauriPath });
             return;
           }
           targetSource = report.format;
@@ -246,7 +247,8 @@ export function App() {
             'facebook',
             parsed.conversations,
             parsed.mediaIndex,
-            'facebook'
+            'facebook',
+            tauriPath
           );
           showToast(`Loaded ${parsed.conversations.length} Facebook conversations.`);
         } else {
@@ -265,7 +267,8 @@ export function App() {
             'messenger',
             parsed.conversations,
             parsed.mediaIndex,
-            'messenger'
+            'messenger',
+            tauriPath
           );
           showToast(`Loaded ${parsed.conversations.length} Messenger conversations.`);
         }
@@ -300,9 +303,9 @@ export function App() {
   );
 
   const handleTauriPathImport = useCallback(
-    async (selectedPath: string, explicitSource?: ExportSource) => {
+    async (selectedPath: string, explicitSource: ExportSource): Promise<boolean> => {
       const tauri = getTauri();
-      if (!tauri?.core?.invoke) return;
+      if (!tauri?.core?.invoke) return false;
       setProgress({
         active: true,
         label: 'Scanning archive on background worker...',
@@ -327,48 +330,39 @@ export function App() {
           }))
         ];
 
-        if (explicitSource) {
-          localStorage.setItem(TAURI_PATH_KEYS[explicitSource], selectedPath);
-          await importNormalizedEntries(virtualFiles, explicitSource);
-        } else {
-          const detected = await detectExportFormat(virtualFiles);
-          if (detected.format !== 'ambiguous') {
-            localStorage.setItem(TAURI_PATH_KEYS[detected.format], selectedPath);
-            await importNormalizedEntries(virtualFiles, detected.format);
-          } else {
-            await importNormalizedEntries(virtualFiles, undefined);
-          }
-        }
+        await importNormalizedEntries(virtualFiles, explicitSource, selectedPath);
+        return true;
       } catch (err) {
         console.error('Tauri scan error:', err);
         setProgress({ active: false, label: '', percent: null });
         showToast('Could not read selected folder or .zip file.');
+        return false;
       }
     },
     [importNormalizedEntries, showToast]
   );
 
-  // Startup hydration (Tauri paths first, else IndexedDB)
+  // Startup hydration (per source: Tauri path first, else IndexedDB)
   useEffect(() => {
     let mounted = true;
     async function bootstrap() {
       const tauri = getTauri();
-      let restored = false;
+      const fromPath = { facebook: false, messenger: false };
 
       if (tauri?.core?.invoke) {
         const fbPath = localStorage.getItem(TAURI_PATH_KEYS.facebook);
         const msgPath = localStorage.getItem(TAURI_PATH_KEYS.messenger);
-        if (fbPath) await handleTauriPathImport(fbPath, 'facebook');
-        if (msgPath) await handleTauriPathImport(msgPath, 'messenger');
-        restored = Boolean(fbPath || msgPath);
+        if (fbPath) fromPath.facebook = await handleTauriPathImport(fbPath, 'facebook');
+        if (msgPath) fromPath.messenger = await handleTauriPathImport(msgPath, 'messenger');
       }
+      let restored = fromPath.facebook || fromPath.messenger;
 
-      if (!restored) {
+      if (!fromPath.facebook || !fromPath.messenger) {
         const saved = await loadArchiveState();
         if (!mounted) return;
         if (saved) {
-          const fbConvs = saved.facebook?.conversations || [];
-          const msgConvs = saved.messenger?.conversations || [];
+          const fbConvs = (!fromPath.facebook && saved.facebook?.conversations) || [];
+          const msgConvs = (!fromPath.messenger && saved.messenger?.conversations) || [];
           if (fbConvs.length > 0 && saved.facebook) {
             mediaMapsRef.current.facebook = hydrateMediaIndex(
               saved.facebook.mediaEntries
@@ -392,7 +386,7 @@ export function App() {
                 : fbConvs.length > 0
                   ? 'facebook'
                   : 'messenger';
-            setActiveTab(preferred);
+            if (!restored) setActiveTab(preferred);
             restored = true;
           }
         }
@@ -703,7 +697,7 @@ export function App() {
     let log = `Chat Log: ${title}\nExported: ${new Date().toLocaleString()}\n----------------------------------------\n\n`;
     for (const m of currentConversation.messages) {
       log += `[${new Date(m.timestamp_ms).toLocaleString()}] ${m.sender_name}: ${
-        m.content || '[Media Attachment]'
+        m.content || m.share?.link || m.share?.share_text || '[Media Attachment]'
       }\n`;
     }
     const blob = new Blob([log], { type: 'text/plain' });
@@ -867,7 +861,11 @@ export function App() {
           resolveUrl={resolveUrl}
           onOpenLightbox={setLightbox}
           onRequestLoad={(src) => setChooserSource(src)}
-          onDropOnButton={(src, files) => handleBrowserFilesImport(files, src)}
+          onDropOnButton={(src, files) => {
+            dragCounterRef.current = 0;
+            setWindowDragging(false);
+            handleBrowserFilesImport(files, src);
+          }}
           onFocusNameInput={() => nameInputRef.current?.focus()}
         />
       </main>
@@ -941,9 +939,9 @@ export function App() {
         open={Boolean(pendingAmbiguousFiles)}
         onClose={() => setPendingAmbiguousFiles(null)}
         onSelectFormat={async (format) => {
-          const files = pendingAmbiguousFiles;
+          const pending = pendingAmbiguousFiles;
           setPendingAmbiguousFiles(null);
-          if (files) await importNormalizedEntries(files, format);
+          if (pending) await importNormalizedEntries(pending.entries, format, pending.tauriPath);
         }}
       />
 

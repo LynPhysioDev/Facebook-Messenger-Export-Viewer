@@ -13,7 +13,24 @@ import { extractLinksFromTextAndShare, fixFbEncoding } from './encoding';
 import { readEntryText } from './detectExportFormat';
 
 export const MEDIA_EXTENSIONS =
-  /\.(jpeg|jpg|png|webp|gif|mp4|mov|webm|mp3|wav|ogg|m4a|pdf|docx?|xlsx?|txt|zip)$/i;
+  /\.(jpeg|jpg|png|webp|gif|mp4|mov|webm|mp3|wav|ogg|m4a|aac|pdf|docx?|xlsx?|pptx?|csv|txt|zip)$/i;
+
+// The Mac web view will not play media without a type; .zip entries have none and .ogg files lack one
+const PLAYABLE_TYPES: Record<string, string> = {
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac'
+};
+
+function withPlayableType(blob: Blob, name: string): Blob {
+  const type = PLAYABLE_TYPES[name.split('.').pop()!.toLowerCase()];
+  return type ? blob.slice(0, blob.size, type) : blob;
+}
 
 export function isVideoUri(uri: string): boolean {
   return /\.(mp4|mov|webm)$/i.test(uri || '');
@@ -66,7 +83,7 @@ export async function normalizeBrowserSelection(
             text: async () => content
           });
         } else {
-          const blob = await entry.async('blob');
+          const blob = withPlayableType(await entry.async('blob'), entryName);
           expanded.push({
             name: entryName,
             relPath: cleanPath,
@@ -86,7 +103,7 @@ export async function normalizeBrowserSelection(
       expanded.push({
         name,
         relPath,
-        blob: raw,
+        blob: withPlayableType(raw, name),
         text: () => raw.text()
       });
     } else {
@@ -105,6 +122,7 @@ export async function extractDroppedFiles(dataTransfer: DataTransfer): Promise<F
     if (entry.isFile) {
       const fileEntry = entry as FileSystemFileEntry;
       await new Promise<void>((resolve) => {
+        // An unreadable file is skipped; without the error callback the import would hang
         fileEntry.file((file) => {
           const rel = entry.fullPath.replace(/^\/+/, '');
           if (rel && !file.webkitRelativePath) {
@@ -115,7 +133,7 @@ export async function extractDroppedFiles(dataTransfer: DataTransfer): Promise<F
           }
           rawFiles.push(file);
           resolve();
-        });
+        }, () => resolve());
       });
     } else if (entry.isDirectory) {
       const dirEntry = entry as FileSystemDirectoryEntry;
@@ -129,7 +147,7 @@ export async function extractDroppedFiles(dataTransfer: DataTransfer): Promise<F
               children.push(...batch);
               readNext();
             }
-          });
+          }, () => resolve());
         };
         readNext();
       });
@@ -140,17 +158,11 @@ export async function extractDroppedFiles(dataTransfer: DataTransfer): Promise<F
   }
 
   if (items && items.length > 0) {
-    for (let i = 0; i < items.length; i++) {
-      const entry =
-        typeof items[i].webkitGetAsEntry === 'function'
-          ? items[i].webkitGetAsEntry()
-          : null;
-      if (entry) {
-        await traverseEntry(entry);
-      } else {
-        const file = items[i].getAsFile();
-        if (file) rawFiles.push(file);
-      }
+    // The browser empties `items` at the first await, so read them all up front
+    const dropped = Array.from(items, (item) => item.webkitGetAsEntry?.() ?? item.getAsFile());
+    for (const entry of dropped) {
+      if (entry instanceof File) rawFiles.push(entry);
+      else if (entry) await traverseEntry(entry);
     }
   } else if (dataTransfer.files && dataTransfer.files.length > 0) {
     rawFiles.push(...Array.from(dataTransfer.files));
@@ -159,14 +171,27 @@ export async function extractDroppedFiles(dataTransfer: DataTransfer): Promise<F
   return rawFiles;
 }
 
+// Facebook garbles accents in media paths and macOS may store them decomposed
+function normalizeMediaPath(path: string): string {
+  return fixFbEncoding(path.normalize('NFC')).normalize('NFC').replace(/\\/g, '/').toLowerCase();
+}
+
+function countSharedTrailingSegments(a: string, b: string): number {
+  const x = a.split('/').reverse();
+  const y = b.split('/').reverse();
+  let n = 0;
+  while (n < x.length && x[n] === y[n]) n++;
+  return n;
+}
+
 export function buildMediaIndex(files: ArchiveFileEntry[]): MediaIndexMap {
   const map: MediaIndexMap = new Map();
   for (const file of files) {
     if (!file.name || !MEDIA_EXTENSIONS.test(file.name) || /\.zip$/i.test(file.name)) {
       continue;
     }
-    const path = (file.relPath || file.name).replace(/\\/g, '/').toLowerCase();
-    const basename = file.name.toLowerCase();
+    const path = normalizeMediaPath(file.relPath || file.name);
+    const basename = normalizeMediaPath(file.name);
     let list = map.get(basename);
     if (!list) {
       list = [];
@@ -185,7 +210,7 @@ export function resolveMediaEntry(
   mediaMaps: Record<ExportSource, MediaIndexMap>
 ): ArchiveFileEntry | null {
   if (!uri) return null;
-  const cleanUri = uri.replace(/^\.\//, '').replace(/\\/g, '/').toLowerCase();
+  const cleanUri = normalizeMediaPath(uri.replace(/^\.\//, ''));
   const filename = cleanUri.split('/').pop() || '';
   if (!filename) return null;
 
@@ -196,8 +221,10 @@ export function resolveMediaEntry(
       : mediaMaps[source === 'facebook' ? 'messenger' : 'facebook'].get(filename);
 
   if (!candidates || candidates.length === 0) return null;
-  const exact = candidates.find((c) => c.path.endsWith(cleanUri));
-  return exact ? exact.file : candidates[0].file;
+  // Longest matching tail, because the user may have picked a subfolder of the export
+  return candidates.reduce((best, c) =>
+    countSharedTrailingSegments(c.path, cleanUri) > countSharedTrailingSegments(best.path, cleanUri) ? c : best
+  ).file;
 }
 
 export function getMediaUrl(
@@ -245,7 +272,7 @@ function toMediaRefs(arr: unknown): MediaRef[] {
   if (!Array.isArray(arr)) return [];
   return arr
     .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object' && typeof m.uri === 'string'))
-    .map((m) => ({ uri: String(m.uri) }));
+    .map((m) => ({ uri: fixFbEncoding(m.uri) }));
 }
 
 export async function parseFacebookExport(
@@ -416,6 +443,7 @@ export async function parseMessengerExport(
             ...(Array.isArray(rawMsg.media) ? rawMsg.media : []),
             ...(Array.isArray(rawMsg.photos) ? rawMsg.photos : []),
             ...(Array.isArray(rawMsg.videos) ? rawMsg.videos : []),
+            ...(Array.isArray(rawMsg.audio_files) ? rawMsg.audio_files : []),
             ...(Array.isArray(rawMsg.files) ? rawMsg.files : [])
           ];
 
@@ -423,7 +451,7 @@ export async function parseMessengerExport(
             if (!m || typeof m !== 'object' || typeof (m as { uri?: unknown }).uri !== 'string') continue;
             const uri = String((m as { uri: string }).uri);
             if (/\.(mp4|mov|webm)$/i.test(uri)) videos.push({ uri });
-            else if (/\.(mp3|wav|ogg|m4a)$/i.test(uri)) audio_files.push({ uri });
+            else if (/\.(mp3|wav|ogg|m4a|aac)$/i.test(uri)) audio_files.push({ uri });
             else if (/\.(jpeg|jpg|png|webp|gif)$/i.test(uri)) photos.push({ uri });
             else if (uri) files_list.push({ uri });
           }

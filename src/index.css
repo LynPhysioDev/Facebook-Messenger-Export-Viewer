@@ -121,7 +121,14 @@ body,
 }
 
 /* Dark calendar picker contrast fix */
-body[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-body[data-theme="dark"] input[type="month"]::-webkit-calendar-picker-indicator {
+body[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(1);
+}
+
+/* The Mac web view draws native selects as light glossy buttons that hide the text */
+select {
+  appearance: none;
+  padding-right: 28px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8d91' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    right 8px center / 14px no-repeat var(--bg-hover);
 }
